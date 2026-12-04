@@ -26,7 +26,7 @@ export function AlbumPrompt({ record, onClose }: { record: DateRecord; onClose: 
       addToAlbum.mutate({ album: dayAlbum, recordId: record.id }, { onSuccess: () => navigate(`/albums/${dayAlbum.id}`) })
       return
     }
-    const draft: NewAlbumDraft = { title: placeName, albumDate: day, recordId: record.id }
+    const draft: NewAlbumDraft = { title: placeName, albumDate: day, recordIds: [record.id] }
     navigate('/albums', { state: { newAlbum: draft } })
   }
 

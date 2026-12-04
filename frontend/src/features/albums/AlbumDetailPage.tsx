@@ -11,6 +11,7 @@ import { useSaveFiles } from '../../lib/useSaveFiles'
 import { SaveReadyBar } from './SaveReadyBar'
 import { MovePhotosSheet } from './MovePhotosSheet'
 import { formatBytes } from '../../lib/format'
+import { takeUploads } from '../../lib/pendingUploads'
 import { albumHeading, daysBetween, formatDotted, formatDuration, formatMonthDay, parseDateOnly } from '../../lib/dates'
 import { RISE_IN, riseDelay } from '../../lib/motion'
 import { keys, useAlbum, useAlbumDownloads, useDeletePhotos, useMovePhotos, useMovePhotosToFront, useUpdateAlbum, useUploadPhotos } from '../../lib/queries'
@@ -123,9 +124,13 @@ export function AlbumDetailPage() {
     updateAlbum.mutate({ coverPhotoId: selectedIsCover ? null : selectedId }, { onSuccess: toggleSelecting })
   }
 
-  async function addPhotos(e: ChangeEvent<HTMLInputElement>) {
+  function addPhotos(e: ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files ?? [])]
     e.target.value = '' // let the same files be picked again after a failure
+    void upload(files)
+  }
+
+  async function upload(files: File[]) {
     if (files.length === 0) return
     const videos = files.filter(isVideoFile)
     const videoBytes = videos.reduce((sum, f) => sum + f.size, 0)
@@ -137,6 +142,13 @@ export function AlbumDetailPage() {
     }
     uploadPhotos.mutate(files)
   }
+
+  // Photos picked before the album existed (an album made from photos) go up as soon as it's here.
+  useEffect(() => {
+    if (loaded) void upload(takeUploads(id))
+    // Only on arrival: `upload` changes every render, and the files are taken once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, id])
 
   /** Saves the album's files to this device: the selected ones, or all of them. */
   async function saveToDevice(photoIds?: Set<number>) {

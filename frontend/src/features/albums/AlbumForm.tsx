@@ -45,10 +45,10 @@ export function AlbumForm({ album, draft, submitLabel, isPending, error, footer,
   // A monthly album keeps a month of everyday photos (home, usual spots) beside the date albums.
   const [monthly, setMonthly] = useState(album?.monthly ?? false)
   const [date, setDate] = useState(album && !album.monthly ? album.albumDate : (draft?.albumDate ?? toDateInput(new Date())))
-  const [endDate, setEndDate] = useState(album && !album.monthly ? album.albumEndDate : date)
+  const [endDate, setEndDate] = useState(album && !album.monthly ? album.albumEndDate : (draft?.albumEndDate ?? date))
   const [month, setMonth] = useState(() => parseDateOnly((album?.albumDate ?? toDateInput(new Date())).slice(0, 7) + '-01'))
   const [highlight, setHighlight] = useState(album?.highlightNote ?? '')
-  const [picked, setPicked] = useState<Set<number>>(new Set(album?.recordIds ?? (draft && [draft.recordId])))
+  const [picked, setPicked] = useState<Set<number>>(new Set(album?.recordIds ?? draft?.recordIds))
   const [placeIds, setPlaceIds] = useState<number[]>([])
   const [choosingPlaces, setChoosingPlaces] = useState(false)
   const { data: places = [] } = usePlaces()

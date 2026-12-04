@@ -4,6 +4,8 @@ export interface ConfirmOptions {
   title: string
   message?: string
   confirmLabel: string
+  /** Defaults to "Cancel". */
+  cancelLabel?: string
   /** Red confirm button, for deleting. */
   danger?: boolean
 }
