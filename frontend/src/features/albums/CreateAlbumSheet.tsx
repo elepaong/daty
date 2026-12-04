@@ -14,6 +14,8 @@ export interface NewAlbumDraft {
   albumDate: string
   albumEndDate?: string
   recordIds: number[]
+  /** Saved places the photos were taken at, by their location, to add as visits. */
+  placeIds?: number[]
   files?: File[]
   /** Picked files taken on days outside the album's; they're uploaded with the rest. */
   otherDays?: number

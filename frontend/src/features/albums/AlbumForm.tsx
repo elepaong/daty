@@ -7,6 +7,7 @@ import { PixelSprite } from '../../components/PixelSprite'
 import { categoryOf } from '../../lib/categories'
 import { addDays, addMonths, daysBetween, formatSlashDay, fromInputs, parseDateOnly, rangesOverlap, toDateInput, toTimeInput } from '../../lib/dates'
 import { errorMessage } from '../../lib/api'
+import { stashUploads } from '../../lib/pendingUploads'
 import { useAlbums, usePlaces, useRangeRecords } from '../../lib/queries'
 import { useT } from '../../lib/i18n'
 import { useIsRetro } from '../../lib/theme'
@@ -49,7 +50,7 @@ export function AlbumForm({ album, draft, submitLabel, isPending, error, footer,
   const [month, setMonth] = useState(() => parseDateOnly((album?.albumDate ?? toDateInput(new Date())).slice(0, 7) + '-01'))
   const [highlight, setHighlight] = useState(album?.highlightNote ?? '')
   const [picked, setPicked] = useState<Set<number>>(new Set(album?.recordIds ?? draft?.recordIds))
-  const [placeIds, setPlaceIds] = useState<number[]>([])
+  const [placeIds, setPlaceIds] = useState<number[]>(draft?.placeIds ?? [])
   const [choosingPlaces, setChoosingPlaces] = useState(false)
   const { data: places = [] } = usePlaces()
   const { data: albums = [] } = useAlbums()
@@ -175,7 +176,14 @@ export function AlbumForm({ album, draft, submitLabel, isPending, error, footer,
       {dayAlbum && (
         <p className="-mt-2 flex flex-col gap-1 rounded-xl bg-coral-soft px-3 py-2 text-[12px] text-coral-strong">
           {multiDay ? t.albums.periodTaken : t.albums.dayTaken}
-          <Link to={`/albums/${dayAlbum.id}`} className="self-start font-semibold text-brand-text">
+          <Link
+            to={`/albums/${dayAlbum.id}`}
+            // Photos picked first go into that album instead of being dropped with the form.
+            onClick={() => {
+              if (draft?.files?.length) stashUploads(dayAlbum.id, draft.files)
+            }}
+            className="self-start font-semibold text-brand-text"
+          >
             {t.albums.openDayAlbum(dayAlbum.title)}
           </Link>
         </p>
@@ -201,7 +209,9 @@ export function AlbumForm({ album, draft, submitLabel, isPending, error, footer,
         ))}
         {addedPlaces.map((p) => (
           <div key={p.id} className="flex items-center gap-2 rounded-xl border border-brand bg-brand-soft px-3 py-2.5 text-[14px]">
-            <span className="text-[11px] font-semibold text-brand-text">{t.albums.newVisit}</span>
+            <span className="text-[11px] font-semibold text-brand-text">
+              {draft?.placeIds?.includes(p.id) ? t.albums.photoSpot : t.albums.newVisit}
+            </span>
             <CategoryIcon category={p.category} />
             <span className="min-w-0 flex-1 truncate">{p.name}</span>
             <button type="button" onClick={() => togglePlace(p.id)} className="text-[12px] font-semibold text-muted">
