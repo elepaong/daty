@@ -79,9 +79,12 @@ jobs:
           else
             ssh-keyscan -H "$HOST" > ~/.ssh/known_hosts
           fi
+      # `npm ci` installs exactly the committed lockfile and never rewrites it. `npm install` used to rewrite it on the
+      # server (a different npm), and the next `git pull` then refused to overwrite the change. The checkout first drops
+      # any such leftover so a server in that state recovers on its own.
       - name: Update the checkout and its dependencies
         run: |
-          ssh "$TARGET" "cd '$DEPLOY_PATH' && git pull --ff-only && cd backend && npm install --no-audit --no-fund"
+          ssh "$TARGET" "cd '$DEPLOY_PATH' && git checkout -- backend/package-lock.json && git pull --ff-only && cd backend && npm ci --no-audit --no-fund"
       - name: Ship the build
         run: |
           tar -C backend -czf - dist | ssh "$TARGET" "cd '$DEPLOY_PATH/backend' && rm -rf dist.new && mkdir dist.new && tar -xzf - -C dist.new && rm -rf dist.old && { [ ! -d dist ] || mv dist dist.old; } && mv dist.new/dist dist && rmdir dist.new"
