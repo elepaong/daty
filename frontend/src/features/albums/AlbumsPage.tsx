@@ -1,16 +1,20 @@
 import { AnimatePresence } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import plusIcon from '../../assets/icons/plus.svg'
 import { QueryState } from '../../components/Field'
 import { PixelSprite } from '../../components/PixelSprite'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { RISE_IN, riseDelay } from '../../lib/motion'
+import { useConfirm } from '../../lib/confirm'
+import { stashUploads } from '../../lib/pendingUploads'
 import { useAlbums } from '../../lib/queries'
 import type { AlbumSummary } from '../../lib/types'
 import { MemoriesToday } from '../memories/MemoriesToday'
 import { AlbumCard } from './AlbumCard'
 import { CreateAlbumSheet, type NewAlbumDraft } from './CreateAlbumSheet'
+import { draftFromPhotos } from './photoDraft'
 import { useT } from '../../lib/i18n'
 import { useIsRetro } from '../../lib/theme'
 import { useScrollMemory } from '../../lib/useScrollMemory'
@@ -28,6 +32,30 @@ export function AlbumsPage() {
   useEffect(() => {
     if (location.state) navigate('.', { replace: true, state: null })
   }, [location.state, navigate])
+  // Picking photos first fills the form from their dates; the sheet is re-keyed so it starts from the new draft.
+  const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const photoInput = useRef<HTMLInputElement>(null)
+  const [sheetKey, setSheetKey] = useState(0)
+  const [reading, setReading] = useState(false)
+
+  async function fromPhotos(e: ChangeEvent<HTMLInputElement>) {
+    const files = [...(e.target.files ?? [])]
+    e.target.value = ''
+    if (files.length === 0) return
+    setReading(true)
+    const { draft: next, existing } = await draftFromPhotos(files, albums, queryClient, t).finally(() => setReading(false))
+    if (existing && (await confirm({ title: t.albums.existingTitle, message: t.albums.existingBody(existing.title), confirmLabel: t.albums.addToExisting, cancelLabel: t.albums.makeNew }))) {
+      stashUploads(existing.id, files)
+      navigate(`/albums/${existing.id}`)
+      return
+    }
+    setDraft(next)
+    setSheetKey((k) => k + 1)
+    setSheetOpen(true)
+  }
+  const pickPhotos = () => photoInput.current?.click()
+
   const photoTotal = albums.reduce((sum, a) => sum + a.photoCount, 0)
   const [query, setQuery] = useState('')
   const [year, setYear] = useState<number | null>(null)
@@ -109,13 +137,13 @@ export function AlbumsPage() {
                 {group.albums.map((album, i) => (
                   <AlbumCard key={album.id} album={album} className={RISE_IN} style={riseDelay(i)} />
                 ))}
-                {g === 0 && !filtering && <NewAlbumCard index={group.albums.length} onClick={() => setSheetOpen(true)} />}
+                {g === 0 && !filtering && <NewAlbumCard index={group.albums.length} onClick={pickPhotos} />}
               </div>
             </section>
           ))}
           {!isLoading && !error && albums.length === 0 && (
             <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 md:gap-x-6 md:gap-y-8 xl:grid-cols-4">
-              <NewAlbumCard index={0} onClick={() => setSheetOpen(true)} />
+              <NewAlbumCard index={0} onClick={pickPhotos} />
             </div>
           )}
         </div>
@@ -135,10 +163,19 @@ export function AlbumsPage() {
         </button>
       )}
 
+      <input ref={photoInput} type="file" accept="image/*,video/*" multiple hidden onChange={fromPhotos} />
+      {reading && (
+        <p role="status" className="ui-box-thin absolute inset-x-0 bottom-6 z-30 mx-auto w-fit rounded-full bg-surface px-4 py-2 text-[13px] font-semibold text-brand-text shadow-card">
+          {t.albums.readingPhotos}
+        </p>
+      )}
+
       <AnimatePresence>
         {sheetOpen && (
           <CreateAlbumSheet
+            key={sheetKey}
             draft={draft}
+            onPickPhotos={pickPhotos}
             onClose={() => {
               setSheetOpen(false)
               setDraft(undefined)

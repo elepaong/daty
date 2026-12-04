@@ -342,7 +342,7 @@ const UPLOAD_CONCURRENCY = 3
 const FINGERPRINT_CONCURRENCY = 4
 
 /** Runs `fn` over `items` with at most `limit` in flight, keeping per-item outcomes in order. */
-async function settleWithLimit<T, R>(items: T[], limit: number, fn: (item: T, index: number) => Promise<R>) {
+export async function settleWithLimit<T, R>(items: T[], limit: number, fn: (item: T, index: number) => Promise<R>) {
   const results: PromiseSettledResult<R>[] = new Array(items.length)
   let next = 0
   async function worker() {

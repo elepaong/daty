@@ -127,7 +127,8 @@ function waitFor(video: HTMLVideoElement, event: 'loadedmetadata' | 'seeked', ti
 const MAC_EPOCH_OFFSET_SEC = 2_082_844_800
 const MAX_META_BYTES = 1_000_000
 
-async function readVideoTakenAt(file: File) {
+/** When the video was shot (ISO), from its QuickTime/MP4 metadata, or null. */
+export async function readVideoTakenAt(file: File) {
   try {
     const moov = await findBox(file, 0, file.size, 'moov')
     if (!moov) return null

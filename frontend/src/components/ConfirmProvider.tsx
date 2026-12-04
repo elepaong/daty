@@ -37,7 +37,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               title={pending.options.title}
               message={pending.options.message}
               confirmLabel={pending.options.confirmLabel}
-              cancelLabel={t.common.cancel}
+              cancelLabel={pending.options.cancelLabel ?? t.common.cancel}
               danger={pending.options.danger}
               onConfirm={() => settle(true)}
               onCancel={() => settle(false)}

@@ -49,7 +49,8 @@ function encodeJpeg(bitmap: ImageBitmap, maxEdge: number, quality: number) {
   return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
 }
 
-async function readTakenAt(file: File) {
+/** The photo's EXIF capture time (ISO), or null. */
+export async function readTakenAt(file: File) {
   try {
     // Loaded on first upload only, to keep it out of the main bundle.
     const { default: exifr } = await import('exifr')
