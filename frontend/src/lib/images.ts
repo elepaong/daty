@@ -51,14 +51,30 @@ function encodeJpeg(bitmap: ImageBitmap, maxEdge: number, quality: number) {
 
 /** The photo's EXIF capture time (ISO), or null. */
 export async function readTakenAt(file: File) {
+  return (await readPhotoMeta(file)).takenAt
+}
+
+export interface LatLng {
+  lat: number
+  lng: number
+}
+
+/** When and where a photo was taken, from its EXIF; either is `null` when the photo doesn't say. */
+export async function readPhotoMeta(file: File): Promise<{ takenAt: string | null; position: LatLng | null }> {
   try {
     // Loaded on first upload only, to keep it out of the main bundle.
     const { default: exifr } = await import('exifr')
-    const tags = await exifr.parse(file, ['DateTimeOriginal'])
+    const tags = await exifr.parse(file, { pick: ['DateTimeOriginal', 'GPSLatitude', 'GPSLatitudeRef', 'GPSLongitude', 'GPSLongitudeRef'] })
     const date: unknown = tags?.DateTimeOriginal
-    return date instanceof Date && !Number.isNaN(date.getTime()) ? date.toISOString() : null
+    const lat: unknown = tags?.latitude
+    const lng: unknown = tags?.longitude
+    return {
+      takenAt: date instanceof Date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
+      // Some phones write 0,0 when they had no fix.
+      position: typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0) ? { lat, lng } : null,
+    }
   } catch {
-    return null
+    return { takenAt: null, position: null }
   }
 }
 
