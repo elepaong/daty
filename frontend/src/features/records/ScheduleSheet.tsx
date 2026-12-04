@@ -1,4 +1,3 @@
-import { Star } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import calendarDaysIcon from '../../assets/icons/calendar-days.svg'
 import calendarIcon from '../../assets/icons/calendar.svg'
@@ -6,7 +5,7 @@ import clockOutlineIcon from '../../assets/icons/clock-outline.svg'
 import clockIcon from '../../assets/icons/clock.svg'
 import { BottomSheet } from '../../components/BottomSheet'
 import { CategoryIcon } from '../../components/CategoryIcon'
-import { PixelSprite } from '../../components/PixelSprite'
+import { StarPicker } from '../../components/StarPicker'
 import { Chip, Field, inputClass } from '../../components/Field'
 import { MemoInput, MemoText } from '../../components/Memo'
 import { FORM_CATEGORY_ORDER } from '../../lib/categories'
@@ -19,7 +18,6 @@ import { NewPlaceFields } from './NewPlaceFields'
 import type { PickedPlace } from '../../lib/places'
 import { SavedPlacePicker } from './SavedPlacePicker'
 import { useT } from '../../lib/i18n'
-import { useIsRetro } from '../../lib/theme'
 import { useConfirm } from '../../lib/confirm'
 
 interface Props {
@@ -43,7 +41,6 @@ type PlaceSource = 'saved' | 'new'
 export function ScheduleSheet({ record, initialDate = new Date(), initialTime = '18:00', onClose, onSaved }: Props) {
   const t = useT()
   const confirm = useConfirm()
-  const retro = useIsRetro()
   const editing = record !== undefined
   const createRecord = useCreateRecord()
   const updateRecord = useUpdateRecord(record?.id ?? 0)
@@ -263,25 +260,7 @@ export function ScheduleSheet({ record, initialDate = new Date(), initialTime = 
         {type === 'RECORD' && (
           <div className="flex flex-col gap-1.5 pt-4">
             <span className="text-[12px] leading-normal font-semibold text-muted">{t.common.rating}</span>
-            <div className="flex gap-1" role="radiogroup" aria-label={t.common.rating}>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  role="radio"
-                  aria-checked={rating === n}
-                  aria-label={t.common.points(n)}
-                  onClick={() => setRating(n)}
-                  className={`ui-pop ${rating !== null && n <= rating ? 'text-amber' : 'text-chip-border'}`}
-                >
-                  {retro ? (
-                    <PixelSprite name={rating !== null && n <= rating ? 'star' : 'starOff'} scale={3} />
-                  ) : (
-                    <Star size={26} strokeWidth={1.5} fill={rating !== null && n <= rating ? 'currentColor' : 'none'} />
-                  )}
-                </button>
-              ))}
-            </div>
+            <StarPicker value={rating} onChange={setRating} />
           </div>
         )}
 

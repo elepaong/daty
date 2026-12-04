@@ -27,8 +27,8 @@ export function CreateAlbumSheet({ draft, onClose }: { draft?: NewAlbumDraft; on
         onSubmit={({ highlightNote, ...values }) =>
           createAlbum.mutate(
             { ...values, highlightNote: highlightNote || undefined },
-            // Photos are added on the album's own screen.
-            { onSuccess: (album) => navigate(`/albums/${album.id}`) },
+            // Photos are added on the album's own screen, which opens the picker right away.
+            { onSuccess: (album) => navigate(`/albums/${album.id}`, { state: { pickPhotos: true } }) },
           )
         }
       />
