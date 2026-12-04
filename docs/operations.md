@@ -47,7 +47,7 @@ docker exec -i date_app_postgres pg_restore -U <user> -d <db> --clean --if-exist
 ## CI와 배포 (GitHub Actions)
 
 - `.github/workflows/ci.yml`: PR과 `main` 푸시마다 프론트 lint·build, 백엔드 build·test(서비스 컨테이너 Postgres)를 돌린다
-- `.github/workflows/deploy-backend.yml`: `main`에 `backend/**`가 바뀌면 Actions에서 빌드한 `dist/`를 서버로 보내고, 서버에서는 `git pull` → `npm install` → `prisma migrate deploy` → 재시작만 한다. 서버에서 TypeScript를 빌드하지 않는다. 배포 전에 같은 커밋으로 백엔드 테스트를 돌리고, 실패하면 배포하지 않는다. **저장소 변수 `DEPLOY_HOST`를 넣기 전에는 동작하지 않는다**
+- `.github/workflows/deploy-backend.yml`: `main`에 `backend/**`가 바뀌면 Actions에서 빌드한 `dist/`를 서버로 보내고, 서버에서는 `git pull` → `npm ci` → `prisma migrate deploy` → 재시작만 한다. 서버에서 `npm install`을 하면 `package-lock.json`이 바뀌어 다음 배포의 `git pull --ff-only`가 멈추므로, 배포는 pull 전에 그 파일을 되돌리고 `npm ci`로 설치한다(서버에서 직접 `npm install`하지 않는다). 서버에서 TypeScript를 빌드하지 않는다. 배포 전에 같은 커밋으로 백엔드 테스트를 돌리고, 실패하면 배포하지 않는다. **저장소 변수 `DEPLOY_HOST`를 넣기 전에는 동작하지 않는다**
 
 배포를 켜려면 GitHub 저장소 Settings → Secrets and variables → Actions에 넣는다.
 
