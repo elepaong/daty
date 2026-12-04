@@ -98,3 +98,33 @@ test("monthly albums cover their month without taking its days", async () => {
   assert.equal(dated.monthly, false);
   assert.equal(dated.albumEndDate, "2027-02-14");
 });
+
+test("a monthly album holds the month's visits and new ones on a day of the month", async () => {
+  const cafe = await a.ok("POST", "/places", { name: "Corner cafe", category: "CAFE" });
+  const park = await a.ok("POST", "/places", { name: "River park", category: "TOUR" });
+  const visit = await a.ok("POST", "/records", {
+    type: "RECORD",
+    scheduledAt: "2026-12-07T15:00:00+09:00",
+    category: "CAFE",
+    placeId: cafe.id,
+  });
+  const album = await a.ok("POST", "/albums", {
+    title: "December bits",
+    albumMonth: "2026-12",
+    recordIds: [visit.id],
+    placeIds: [park.id],
+    visitAt: "2026-12-19T12:00:00+09:00",
+  });
+  assert.equal(album.monthly, true);
+  assert.equal(album.recordIds.length, 2);
+  assert.ok(album.recordIds.includes(visit.id));
+  const parkVisit = await prisma.dateRecord.findFirstOrThrow({ where: { placeId: park.id } });
+  assert.equal(parkVisit.albumId, album.id);
+  assert.equal(parkVisit.scheduledAt.toISOString(), "2026-12-19T03:00:00.000Z");
+
+  // Unchecking a visit on edit lets it go back to being free for a day album.
+  const edited = await a.ok("PATCH", `/albums/${album.id}`, { recordIds: [parkVisit.id] });
+  assert.deepEqual(edited.recordIds, [parkVisit.id]);
+  const freed = await prisma.dateRecord.findUniqueOrThrow({ where: { id: visit.id } });
+  assert.equal(freed.albumId, null);
+});

@@ -5,7 +5,7 @@ import chevronRight from '../../assets/icons/chevron-right.svg'
 import { Field, inputClass } from '../../components/Field'
 import { PixelSprite } from '../../components/PixelSprite'
 import { categoryOf } from '../../lib/categories'
-import { addMonths, daysBetween, formatSlashDay, fromInputs, parseDateOnly, rangesOverlap, toDateInput, toTimeInput } from '../../lib/dates'
+import { addDays, addMonths, daysBetween, formatSlashDay, fromInputs, parseDateOnly, rangesOverlap, toDateInput, toTimeInput } from '../../lib/dates'
 import { errorMessage } from '../../lib/api'
 import { useAlbums, usePlaces, useRangeRecords } from '../../lib/queries'
 import { useT } from '../../lib/i18n'
@@ -61,13 +61,19 @@ export function AlbumForm({ album, draft, submitLabel, isPending, error, footer,
       ? albums.find((a) => a.id !== album?.id && !a.monthly && rangesOverlap(a.albumDate, a.albumEndDate, date, endDate))
       : undefined
 
-  // Offer the visits on the chosen days so the album shows where it was taken.
-  const from = date || toDateInput(new Date())
-  const { data: rangeRecords = [] } = useRangeRecords(from, multiDay ? endDate : from)
+  // Offer the visits on the chosen days (or the whole month) so the album shows where it was taken.
+  const from = monthly ? toDateInput(month) : date || toDateInput(new Date())
+  const to = monthly ? toDateInput(addDays(addMonths(month, 1), -1)) : multiDay ? endDate : from
+  const spansDays = monthly || multiDay
+  const { data: rangeRecords = [] } = useRangeRecords(from, to)
   const dayRecords = rangeRecords.filter((r) => {
     const day = toDateInput(new Date(r.scheduledAt))
-    return r.type === 'RECORD' && (r.albumId === null || r.albumId === album?.id) && day >= from && day <= (multiDay ? endDate : from)
+    return r.type === 'RECORD' && (r.albumId === null || r.albumId === album?.id) && day >= from && day <= to
   })
+  // Saved places added to a monthly album need their own day in that month; a dated album uses its first day.
+  const today = toDateInput(new Date())
+  const [visitDay, setVisitDay] = useState('')
+  const newVisitDay = monthly ? (visitDay >= from && visitDay <= to ? visitDay : today >= from && today <= to ? today : from) : date
 
   // A place already visited in a checked record doesn't need another visit.
   const visitedPlaceIds = new Set(dayRecords.filter((r) => picked.has(r.id)).map((r) => r.placeId))
@@ -92,26 +98,17 @@ export function AlbumForm({ album, draft, submitLabel, isPending, error, footer,
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!canSave) return
-    if (monthly) {
-      // Visits belong to a day, so none are picked here; ones the album already holds stay.
-      onSubmit({
-        title: title.trim(),
-        albumMonth: toDateInput(month).slice(0, 7),
-        highlightNote: highlight.trim(),
-        recordIds: album?.recordIds ?? [],
-        placeIds: [],
-      })
-      return
-    }
-    onSubmit({
-      title: title.trim(),
-      albumDate: date,
-      albumEndDate: multiDay ? endDate : null,
+    const visits = {
       highlightNote: highlight.trim(),
       recordIds: [...picked].filter((id) => dayRecords.some((r) => r.id === id)),
       placeIds: addedPlaces.map((p) => p.id),
-      visitAt: fromInputs(date, '12:00').toISOString(),
-    })
+      visitAt: fromInputs(newVisitDay, '12:00').toISOString(),
+    }
+    if (monthly) {
+      onSubmit({ title: title.trim(), albumMonth: from.slice(0, 7), ...visits })
+      return
+    }
+    onSubmit({ title: title.trim(), albumDate: date, albumEndDate: multiDay ? endDate : null, ...visits })
   }
 
   return (
@@ -184,47 +181,63 @@ export function AlbumForm({ album, draft, submitLabel, isPending, error, footer,
         </p>
       )}
 
-      {!monthly && (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[12px] leading-normal font-semibold text-muted">{multiDay ? t.albums.periodRecords : t.albums.dayRecords}</span>
-          {dayRecords.length === 0 && addedPlaces.length === 0 && (
-            <p className="text-[12px] text-muted">{multiDay ? t.albums.noPeriodRecords : t.albums.noDayRecords}</p>
-          )}
-          {dayRecords.map((r) => (
-            <label key={r.id} className="flex items-center gap-2 rounded-xl border border-field-border bg-field px-3 py-2.5 text-[14px]">
-              <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} className="accent-brand" />
-              <span className="text-muted">
-                {multiDay && `${formatSlashDay(new Date(r.scheduledAt))} `}
-                {toTimeInput(new Date(r.scheduledAt))}
-              </span>
-              <CategoryIcon category={r.category} />
-              {r.place?.name ?? r.title}
-            </label>
-          ))}
-          {addedPlaces.map((p) => (
-            <div key={p.id} className="flex items-center gap-2 rounded-xl border border-brand bg-brand-soft px-3 py-2.5 text-[14px]">
-              <span className="text-[11px] font-semibold text-brand-text">{t.albums.newVisit}</span>
-              <CategoryIcon category={p.category} />
-              <span className="min-w-0 flex-1 truncate">{p.name}</span>
-              <button type="button" onClick={() => togglePlace(p.id)} className="text-[12px] font-semibold text-muted">
-                {t.albums.removePlace}
-              </button>
-            </div>
-          ))}
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[12px] leading-normal font-semibold text-muted">
+          {monthly ? t.albums.monthRecords : multiDay ? t.albums.periodRecords : t.albums.dayRecords}
+        </span>
+        {dayRecords.length === 0 && addedPlaces.length === 0 && (
+          <p className="text-[12px] text-muted">{monthly ? t.albums.noMonthRecords : multiDay ? t.albums.noPeriodRecords : t.albums.noDayRecords}</p>
+        )}
+        {dayRecords.map((r) => (
+          <label key={r.id} className="flex items-center gap-2 rounded-xl border border-field-border bg-field px-3 py-2.5 text-[14px]">
+            <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} className="accent-brand" />
+            <span className="text-muted">
+              {spansDays && `${formatSlashDay(new Date(r.scheduledAt))} `}
+              {toTimeInput(new Date(r.scheduledAt))}
+            </span>
+            <CategoryIcon category={r.category} />
+            {r.place?.name ?? r.title}
+          </label>
+        ))}
+        {addedPlaces.map((p) => (
+          <div key={p.id} className="flex items-center gap-2 rounded-xl border border-brand bg-brand-soft px-3 py-2.5 text-[14px]">
+            <span className="text-[11px] font-semibold text-brand-text">{t.albums.newVisit}</span>
+            <CategoryIcon category={p.category} />
+            <span className="min-w-0 flex-1 truncate">{p.name}</span>
+            <button type="button" onClick={() => togglePlace(p.id)} className="text-[12px] font-semibold text-muted">
+              {t.albums.removePlace}
+            </button>
+          </div>
+        ))}
 
-          <button
-            type="button"
-            onClick={() => setChoosingPlaces((on) => !on)}
-            className="h-9 self-start rounded-full bg-sand-soft px-3 text-[12px] font-semibold text-brand-text"
-          >
-            {choosingPlaces ? t.albums.closePlaces : t.albums.addPlaces}
-          </button>
-          {choosingPlaces && (
-            <SavedPlacePicker places={pickable} selectedIds={placeIds} onSelect={(place) => togglePlace(place.id)} />
-          )}
-          {addedPlaces.length > 0 && <p className="text-[11px] text-brand-text">{multiDay ? t.albums.newVisitHintPeriod : t.albums.newVisitHint}</p>}
-        </div>
-      )}
+        <button
+          type="button"
+          onClick={() => setChoosingPlaces((on) => !on)}
+          className="h-9 self-start rounded-full bg-sand-soft px-3 text-[12px] font-semibold text-brand-text"
+        >
+          {choosingPlaces ? t.albums.closePlaces : t.albums.addPlaces}
+        </button>
+        {choosingPlaces && (
+          <SavedPlacePicker places={pickable} selectedIds={placeIds} onSelect={(place) => togglePlace(place.id)} />
+        )}
+        {addedPlaces.length > 0 && monthly && (
+          <Field label={t.albums.newVisitDay}>
+            <input
+              type="date"
+              value={newVisitDay}
+              min={from}
+              max={to}
+              onChange={(e) => setVisitDay(e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+        )}
+        {addedPlaces.length > 0 && (
+          <p className="text-[11px] text-brand-text">
+            {monthly ? t.albums.newVisitHintMonth : multiDay ? t.albums.newVisitHintPeriod : t.albums.newVisitHint}
+          </p>
+        )}
+      </div>
 
       <Field label={t.common.mustSee}>
         <input maxLength={300} value={highlight} onChange={(e) => setHighlight(e.target.value)} placeholder={t.albums.highlightPlaceholder} className={inputClass} />
