@@ -1,8 +1,8 @@
 import { ArrowDown, ArrowUp, Check, MapPin, MessageCircle, Play, Star, TriangleAlert, Video } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type ChangeEvent } from 'react'
-import { useParams } from 'react-router'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { QueryState } from '../../components/Field'
 import { HeaderAction, SubHeader } from '../../components/SubHeader'
 import { api, errorMessage } from '../../lib/api'
@@ -88,6 +88,19 @@ export function AlbumDetailPage() {
   const saver = useSaveFiles(loadDownloads)
   const saveProgress = saver.state.phase === 'idle' ? null : saver.state
   const saveError = saver.error
+
+  // A just-made album opens straight onto the photo picker. Browsers may refuse a picker that isn't opened from a tap
+  // (iOS Safari often does), so the empty album is also a big button that opens it.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const pickOnOpen = (location.state as { pickPhotos?: boolean } | null)?.pickPhotos === true
+  const loaded = album !== undefined
+  useEffect(() => {
+    if (!pickOnOpen || !loaded) return
+    // Drop the flag so coming back to this screen doesn't open the picker again.
+    navigate(location.pathname, { replace: true, state: null })
+    fileInput.current?.click()
+  }, [pickOnOpen, loaded, navigate, location.pathname])
 
   function toggleSelecting() {
     setSelecting((on) => !on)
@@ -348,7 +361,17 @@ export function AlbumDetailPage() {
         )}
         </div>
 
-        {shown.length === 0 ? (
+        {album.photos.length === 0 && !selecting ? (
+          <button
+            type="button"
+            onClick={() => fileInput.current?.click()}
+            disabled={uploadPhotos.isPending}
+            className="ui-empty flex w-full flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-brand/40 bg-surface/60 py-12 text-center text-[13px] text-muted disabled:opacity-60"
+          >
+            <span className="text-[15px] font-semibold text-brand-text">{t.albums.pickPhotos}</span>
+            <span className="text-[11px]">{t.albums.pickPhotosHint}</span>
+          </button>
+        ) : shown.length === 0 ? (
           <p className="ui-empty rounded-2xl bg-surface/60 py-10 text-center text-[13px] text-muted">
             {filter === 'ALL' ? t.albums.empty : t.albums.emptyFilter[filter]}
             <br />

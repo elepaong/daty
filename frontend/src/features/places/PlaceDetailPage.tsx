@@ -1,4 +1,6 @@
 import { Check, Heart, Map, MapPin } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { QueryState } from '../../components/Field'
@@ -7,12 +9,14 @@ import { HeaderAction, SubHeader } from '../../components/SubHeader'
 import { categoryOf } from '../../lib/categories'
 import { albumHeading } from '../../lib/dates'
 import { usePlace } from '../../lib/queries'
-import type { Place } from '../../lib/types'
+import type { DateRecord, Place } from '../../lib/types'
 import { useT } from '../../lib/i18n'
 import { webLink } from '../../lib/links'
 import { PlaceHero } from './PlaceHero'
 import { PlaceVisits } from './PlaceVisits'
 import { PlaceNotes } from './PlaceNotes'
+import { VisitedSheet } from './VisitedSheet'
+import { AlbumPrompt } from '../albums/AlbumPrompt'
 
 export function PlaceDetailPage() {
   const id = Number(useParams().id)
@@ -20,6 +24,9 @@ export function PlaceDetailPage() {
   const t = useT()
   const { data: place, isLoading, error } = usePlace(id)
   const edit = () => navigate(`/places/${id}/edit`)
+  const [logging, setLogging] = useState(false)
+  // The visit just logged, to offer an album for its day.
+  const [logged, setLogged] = useState<DateRecord | null>(null)
 
   if (!place) {
     return (
@@ -103,7 +110,7 @@ export function PlaceDetailPage() {
           </section>
         )}
 
-        <div className="mt-auto flex flex-col gap-2 pt-4 pb-5">
+        <div className="mt-auto pt-4">
           <a
             href={googleMapsLink(place)}
             target="_blank"
@@ -113,15 +120,36 @@ export function PlaceDetailPage() {
             <Map size={18} strokeWidth={1.75} />
             {t.place.openGoogleMaps}
           </a>
+        </div>
+        {/* Pinned to the bottom so a visit can be logged without scrolling past the memos. */}
+        <div className="sticky bottom-0 z-10 -mx-5 bg-linear-to-t from-cream from-75% to-transparent px-5 pt-5 pb-5">
+
+
           <button
             type="button"
-            onClick={edit}
-            className="ui-btn h-12 w-full rounded-2xl bg-brand-strong text-[16px] font-semibold text-white shadow-button retro:mb-1.5 retro:text-[14px]"
+            onClick={() => setLogging(true)}
+            className="ui-btn flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-strong text-[16px] font-semibold text-white shadow-cta retro:mb-1.5 retro:text-[14px]"
           >
-            {t.place.editPlace}
+            <Check size={18} strokeWidth={2} />
+            {visited ? t.visited.again : t.visited.button}
           </button>
         </div>
       </div>
+
+      <AnimatePresence>
+        {logging && (
+          <VisitedSheet
+            place={place}
+            onClose={() => setLogging(false)}
+            onSaved={(record) => {
+              setLogging(false)
+              setLogged(record)
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>{logged && <AlbumPrompt record={logged} onClose={() => setLogged(null)} />}</AnimatePresence>
     </div>
   )
 }
