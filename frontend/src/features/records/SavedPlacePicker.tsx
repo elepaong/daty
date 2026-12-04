@@ -2,7 +2,7 @@ import { Check, Heart } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { useT } from '../../lib/i18n'
-import type { Place } from '../../lib/types'
+import type { Place, PlaceStatus } from '../../lib/types'
 
 interface Props {
   places: Place[]
@@ -10,16 +10,28 @@ interface Props {
   onSelect: (place: Place) => void
 }
 
-/** Pick from the couple's saved places; places they want to go come first. */
+const STATUSES: PlaceStatus[] = ['WISH', 'VISITED']
+
+/** Pick from the couple's saved places; places they want to go come first, and either kind can be shown alone. */
 export function SavedPlacePicker({ places, selectedIds, onSelect }: Props) {
   const t = useT()
   const [query, setQuery] = useState('')
+  const [status, setStatus] = useState<PlaceStatus | null>(null)
+  const counts = useMemo(() => {
+    const c: Record<PlaceStatus, number> = { WISH: 0, VISITED: 0 }
+    for (const p of places) c[p.status] += 1
+    return c
+  }, [places])
+  // Filtering only helps when there's something of each kind.
+  const filterable = counts.WISH > 0 && counts.VISITED > 0
+  const shownStatus = filterable ? status : null
   const listed = useMemo(() => {
     const q = query.trim().toLowerCase()
     return places
+      .filter((p) => shownStatus === null || p.status === shownStatus)
       .filter((p) => p.name.toLowerCase().includes(q) || p.address?.toLowerCase().includes(q))
       .sort((a, b) => Number(a.status === 'VISITED') - Number(b.status === 'VISITED'))
-  }, [places, query])
+  }, [places, query, shownStatus])
 
   if (places.length === 0) return <p className="py-3 text-[12px] text-muted">{t.schedule.noSaved}</p>
 
@@ -33,6 +45,16 @@ export function SavedPlacePicker({ places, selectedIds, onSelect }: Props) {
         aria-label={t.schedule.savedSearch}
         className="h-9 w-full rounded-xl border border-field-border bg-field px-3 text-[13px] outline-none placeholder:text-placeholder focus:border-brand retro:border-0 retro:bg-surface retro:pixel-field retro:placeholder:text-faint"
       />
+      {filterable && (
+        <div className="scrollbar-none flex gap-1.5 overflow-x-auto" role="group" aria-label={t.schedule.savedFilter}>
+          {[null, ...STATUSES].map((s) => (
+            <button key={s ?? 'all'} type="button" aria-pressed={shownStatus === s} onClick={() => setStatus(s)} className="ui-chip ui-hit-y">
+              {s === null ? t.map.all : t.status[s]}
+              <span className="opacity-70">{s === null ? places.length : counts[s]}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <ul className="scrollbar-none flex max-h-[188px] flex-col gap-1.5 overflow-y-auto" role="listbox" aria-label={t.schedule.place}>
         {listed.length === 0 && <li className="py-3 text-center text-[12px] text-muted">{t.schedule.noMatch}</li>}
         {listed.map((place) => {
