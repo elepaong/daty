@@ -475,9 +475,9 @@ export function useCreateRecord() {
 }
 
 export function useCreateAlbum() {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateDateData()
   return useMutation({
     mutationFn: api.createAlbum,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.albums }),
+    onSuccess: invalidate,
   })
 }

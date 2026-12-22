@@ -21,23 +21,35 @@ interface Pinned {
 }
 
 /**
- * The saved places these photos were taken at: each photo counts for the nearest place within `radius`, and the
- * places come back with the most photos first. Places without a pin never match.
+ * Suggest one visit per place, busiest first. Resolve the nearest pin before checking existing visits:
+ * a photo taken at a recorded stop must never spill over to the shop next door.
  */
-export function placesNearPhotos<P extends Pinned>(positions: LatLng[], places: P[], radius = NEAR_PLACE_M): P[] {
+export function placesNearPhotos<P extends Pinned>(
+  photos: { position: LatLng; takenAt: string }[],
+  places: P[],
+  visited: ReadonlySet<number | null>,
+  radius = NEAR_PLACE_M,
+) {
   const pinned = places.filter((p) => p.latitude !== null && p.longitude !== null)
-  const counts = new Map<P, number>()
-  for (const position of positions) {
+  const matches = new Map<number, { place: P; count: number; takenAt: string }>()
+  for (const { position, takenAt } of photos) {
     let nearest: P | undefined
     let best = radius
     for (const place of pinned) {
       const d = distanceMeters(position, { lat: place.latitude!, lng: place.longitude! })
-      if (d <= best) {
+      if (d < best || (d === best && (!nearest || visited.has(place.id)))) {
         best = d
         nearest = place
       }
     }
-    if (nearest) counts.set(nearest, (counts.get(nearest) ?? 0) + 1)
+    if (!nearest || visited.has(nearest.id)) continue
+    const match = matches.get(nearest.id)
+    if (match) {
+      match.count++
+      if (Date.parse(takenAt) < Date.parse(match.takenAt)) match.takenAt = takenAt
+    } else {
+      matches.set(nearest.id, { place: nearest, count: 1, takenAt })
+    }
   }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([place]) => place)
+  return [...matches.values()].sort((a, b) => b.count - a.count)
 }

@@ -107,6 +107,12 @@ describe("another couple's ids can't be linked into your own data", () => {
   test("album with their records or places", async () => {
     const withRecords = await b.request("POST", "/albums", { title: "x", albumDate: "2026-10-01", recordIds: [own.recordId] });
     assert.equal(withRecords.status, 404);
+    const withPhotoVisit = await b.request("POST", "/albums", {
+      title: "x", albumDate: "2026-10-01", placeIds: [own.placeId],
+      visitAt: "2026-10-01T12:00:00+09:00",
+      visitAtByPlace: { [own.placeId]: "2026-10-01T15:30:00+09:00" },
+    });
+    assert.equal(withPhotoVisit.status, 404);
     const mine = await b.ok("POST", "/albums", { title: "B's day", albumDate: "2026-10-01" });
     const withPlaces = await b.request("PATCH", `/albums/${mine.id}`, {
       placeIds: [own.placeId],

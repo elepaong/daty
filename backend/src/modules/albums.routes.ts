@@ -80,6 +80,8 @@ const albumBody = z
     albumMonth: month.optional(),
     highlightNote: z.string().trim().max(300).nullish(),
     recordIds: z.array(z.number().int().positive()).max(50).optional(),
+    // The local date in each offset timestamp is the day shown on the album form.
+    visitAtByPlace: z.record(z.string().regex(/^[1-9]\d*$/), z.iso.datetime({ offset: true })).optional(),
     ...placeVisits,
   })
   .refine((b) => (b.albumMonth === undefined) !== (b.albumDate === undefined), "Give albumDate or albumMonth");
@@ -90,12 +92,13 @@ async function addPlaceVisits(
   { coupleId, writerId, albumId }: { coupleId: number; writerId: number; albumId: number },
   placeIds: number[],
   visitAt: string | undefined,
+  visitAtByPlace: Record<string, string> = {},
 ) {
   if (placeIds.length === 0) return;
   if (!visitAt) throw new HttpError(400, "visitAt is required with placeIds");
   const places = await tx.place.findMany({ where: { id: { in: placeIds }, coupleId } });
   if (places.length !== new Set(placeIds).size) throw new HttpError(404, "Place not found");
-  const linked = await tx.dateRecord.findMany({ where: { albumId, placeId: { in: placeIds } }, select: { placeId: true } });
+  const linked = await tx.dateRecord.findMany({ where: { albumId, coupleId, placeId: { in: placeIds } }, select: { placeId: true } });
   const fresh = places.filter((place) => !linked.some((r) => r.placeId === place.id));
   await tx.dateRecord.createMany({
     data: fresh.map((place) => ({
@@ -106,10 +109,10 @@ async function addPlaceVisits(
       type: "RECORD" as const,
       title: place.name,
       category: place.category,
-      scheduledAt: new Date(visitAt),
+      scheduledAt: new Date(visitAtByPlace[place.id] ?? visitAt),
     })),
   });
-  await tx.place.updateMany({ where: { id: { in: fresh.map((p) => p.id) }, status: "WISH" }, data: { status: "VISITED" } });
+  await tx.place.updateMany({ where: { coupleId, id: { in: fresh.map((p) => p.id) }, status: "WISH" }, data: { status: "VISITED" } });
 }
 
 // The list draws cards, so it carries the card's photos (cover first, up to three) and counts — not every
@@ -208,11 +211,17 @@ async function assertDaysFree(
 }
 
 albumsRouter.post("/", async (req, res) => {
-  const { recordIds = [], placeIds = [], visitAt, albumDate, albumEndDate, albumMonth, ...data } = albumBody.parse(req.body);
+  const { recordIds = [], placeIds = [], visitAt, visitAtByPlace, albumDate, albumEndDate, albumMonth, ...data } = albumBody.parse(req.body);
   const { coupleId } = req;
   const range = albumMonth
     ? monthRange(albumMonth)
     : albumRange(new Date(albumDate!), albumEndDate ? new Date(albumEndDate) : null);
+  for (const [placeId, time] of Object.entries(visitAtByPlace ?? {})) {
+    const day = time.slice(0, 10);
+    if (!placeIds.includes(Number(placeId)) || day < toDateOnly(range.albumDate) || day > toDateOnly(range.albumEndDate ?? range.albumDate)) {
+      throw new HttpError(400, "Photo visits must belong to the selected places and album dates", "INVALID_REQUEST");
+    }
+  }
   const album = await prisma.$transaction(async (tx) => {
     const owned = await tx.dateRecord.count({ where: { id: { in: recordIds }, coupleId } });
     if (owned !== new Set(recordIds).size) throw new HttpError(404, "Record not found");
@@ -225,8 +234,8 @@ albumsRouter.post("/", async (req, res) => {
         records: { connect: recordIds.map((id) => ({ id })) },
       },
     });
-    await addPlaceVisits(tx, { coupleId, writerId: req.userId, albumId: id }, placeIds, visitAt);
-    return tx.album.findUniqueOrThrow({ where: { id }, include: albumInclude });
+    await addPlaceVisits(tx, { coupleId, writerId: req.userId, albumId: id }, placeIds, visitAt, visitAtByPlace);
+    return tx.album.findUniqueOrThrow({ where: { id, coupleId }, include: albumInclude });
   });
   res.status(201).json(await serializeAlbum(album));
 });

@@ -24,6 +24,13 @@ export const parseDateOnly = (value: string) => {
 
 export const toDateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 export const toTimeInput = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
+
+/** Include the local calendar day as well as the instant so the API can check the album range. */
+export function toLocalIso(d: Date) {
+  const offset = -d.getTimezoneOffset()
+  const local = new Date(d.getTime() + offset * 60_000).toISOString().slice(0, -1)
+  return `${local}${offset < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`
+}
 export const fromInputs = (date: string, time: string) => {
   const [h, min] = time.split(':').map(Number)
   const d = parseDateOnly(date)

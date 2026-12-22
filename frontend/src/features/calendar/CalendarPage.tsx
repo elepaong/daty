@@ -1,8 +1,7 @@
 import { AnimatePresence } from 'motion/react'
 import { useMemo, useState } from 'react'
 import { useLocation } from 'react-router'
-import chevronLeft from '../../assets/icons/chevron-left.svg'
-import chevronRight from '../../assets/icons/chevron-right.svg'
+import { MonthButton } from '../../components/MonthButton'
 import markerPlan from '../../assets/icons/marker-plan.svg'
 import markerRecord from '../../assets/icons/marker-record.svg'
 import { PixelSprite } from '../../components/PixelSprite'
@@ -71,16 +70,12 @@ export function CalendarPage() {
           eyebrow={t.calendar.eyebrow}
           title={t.dates.yearMonth(month)}
           actions={
-            <div className="flex items-center gap-1.5">
-              <button type="button" onClick={() => goToMonth(today)} className="ui-btn-thin h-9 rounded-full bg-surface px-3 text-[12px] font-semibold retro:mr-1.5 retro:font-normal">
+            <div className="flex shrink-0 items-center gap-1.5 retro:gap-2.5">
+              <button type="button" onClick={() => goToMonth(today)} className="ui-btn-thin h-11 min-w-11 rounded-full bg-surface px-2 text-[12px] font-semibold retro:font-normal">
                 {t.calendar.today}
               </button>
-              <button type="button" onClick={() => goToMonth(addMonths(month, -1))} className="ui-icon-button size-9 bg-surface retro:mr-1.5" aria-label={t.calendar.prevMonth}>
-                {retro ? <PixelSprite name="left" scale={2} /> : <img src={chevronLeft} alt="" width={16} height={16} />}
-              </button>
-              <button type="button" onClick={() => goToMonth(addMonths(month, 1))} className="ui-icon-button size-9 bg-surface" aria-label={t.calendar.nextMonth}>
-                {retro ? <PixelSprite name="right" scale={2} /> : <img src={chevronRight} alt="" width={16} height={16} />}
-              </button>
+              <MonthButton direction="left" label={t.calendar.prevMonth} onClick={() => goToMonth(addMonths(month, -1))} />
+              <MonthButton direction="right" label={t.calendar.nextMonth} onClick={() => goToMonth(addMonths(month, 1))} />
             </div>
           }
         />

@@ -1,12 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
-import { addDays, parseDateOnly, rangesOverlap, toDateInput } from '../../lib/dates'
+import { addDays, parseDateOnly, rangesOverlap, toDateInput, toLocalIso } from '../../lib/dates'
 import type { Messages } from '../../lib/messages'
 import { placesNearPhotos } from '../../lib/geo'
 import { readPhotoMeta } from '../../lib/images'
 import { photoDayRange } from '../../lib/photoDates'
 import { keys, settleWithLimit } from '../../lib/queries'
-import type { AlbumSummary, DateRecord, Place } from '../../lib/types'
+import type { AlbumSummary, Place } from '../../lib/types'
 import { isVideoFile, readVideoTakenAt } from '../../lib/videos'
 import type { NewAlbumDraft } from './CreateAlbumSheet'
 
@@ -34,7 +34,11 @@ export async function draftFromPhotos(
     // Videos keep their place in a QuickTime atom that isn't worth reading here; their time is enough.
     isVideoFile(file) ? { takenAt: await readVideoTakenAt(file), position: null } : readPhotoMeta(file),
   )
-  const metas = read.flatMap((r) => (r.status === 'fulfilled' && r.value.takenAt ? [{ day: toDateInput(new Date(r.value.takenAt)), position: r.value.position }] : []))
+  const metas = read.flatMap((r) => {
+    if (r.status !== 'fulfilled' || !r.value.takenAt) return []
+    const captured = new Date(r.value.takenAt)
+    return [{ day: toDateInput(captured), takenAt: toLocalIso(captured), position: r.value.position }]
+  })
   const days = metas.map((m) => m.day)
   const today = toDateInput(new Date())
   const range = photoDayRange(days) ?? { from: today, to: today, inRange: 0 }
@@ -44,16 +48,19 @@ export async function draftFromPhotos(
       queryKey: keys.recordRange(range.from, range.to),
       queryFn: () => api.records(parseDateOnly(range.from), addDays(parseDateOnly(range.to), 1)),
     })
-    .catch((): DateRecord[] => [])
-  const visits = records
+    .catch(() => null)
+  const visits = (records ?? [])
     .filter((r) => r.type === 'RECORD' && r.albumId === null)
     .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
 
   // Only photos from the album's days point at its places; a stray old photo's spot isn't part of this outing.
-  const positions = metas.flatMap((m) => (m.position && m.day >= range.from && m.day <= range.to ? [m.position] : []))
-  const visited = new Set(visits.map((r) => r.placeId))
-  const nearby = positions.length > 0 ? placesNearPhotos(positions, (await savedPlaces(queryClient)).filter((p) => !visited.has(p.id))) : []
-  const placeNames = [...new Set([...visits.map((r) => r.place?.name ?? r.title), ...nearby.map((p) => p.name)])]
+  const photos = metas.flatMap(({ position, day, takenAt }) =>
+    position && day >= range.from && day <= range.to ? [{ position, takenAt }] : [],
+  )
+  // Visits linked to another album still count. If records failed to load, don't guess new visits.
+  const visited = new Set(records?.filter((r) => r.type === 'RECORD').map((r) => r.placeId))
+  const nearby = records && photos.length ? placesNearPhotos(photos, await savedPlaces(queryClient), visited) : []
+  const placeNames = [...new Set([...visits.map((r) => r.place?.name ?? r.title), ...nearby.map((m) => m.place.name)])]
 
   return {
     draft: {
@@ -61,7 +68,7 @@ export async function draftFromPhotos(
       albumDate: range.from,
       albumEndDate: range.to,
       recordIds: visits.map((r) => r.id),
-      placeIds: nearby.map((p) => p.id),
+      visitAtByPlace: Object.fromEntries(nearby.map(({ place, takenAt }) => [place.id, takenAt])),
       files,
       otherDays: days.length - range.inRange,
     },

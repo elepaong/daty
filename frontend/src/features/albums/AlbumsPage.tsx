@@ -83,17 +83,17 @@ export function AlbumsPage() {
             <div className="flex shrink-0 items-center gap-2">
               <Link
                 to="/recap"
-                className="ui-btn-thin flex h-10 items-center rounded-full bg-surface px-3.5 text-[14px] font-semibold text-brand-text retro:h-9 retro:px-3 retro:text-[12px] retro:text-brand-text"
+                className="ui-btn-thin flex h-11 items-center rounded-full bg-surface px-3 text-[14px] font-semibold text-brand-text retro:text-[12px]"
               >
                 {t.albums.recap}
               </Link>
               <button
                 type="button"
                 onClick={() => setSheetOpen(true)}
-                className="ui-btn-thin flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand-strong px-4 text-[14px] font-semibold text-white hover:bg-brand-deep retro:h-9 retro:px-3 retro:text-[12px]"
+                className="ui-btn-thin flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-brand-strong px-3 text-[14px] font-semibold text-white hover:bg-brand-deep retro:text-[12px]"
               >
                 {retro ? <PixelSprite name="plus" scale={2} /> : <img src={plusIcon} alt="" width={16} height={16} />}
-                {t.albums.newAlbum}
+                {t.albums.newAlbumAction}
               </button>
             </div>
           }
@@ -119,7 +119,7 @@ export function AlbumsPage() {
               {years.length > 1 && (
                 <div className="scrollbar-none flex gap-2 overflow-x-auto">
                   {[null, ...years].map((y) => (
-                    <button key={y ?? 'all'} type="button" aria-pressed={year === y} onClick={() => setYear(y)} className="ui-chip">
+                    <button key={y ?? 'all'} type="button" aria-pressed={year === y} onClick={() => setYear(y)} className="ui-chip min-h-11">
                       {y === null ? t.albums.allYears : t.albums.year(y)}
                     </button>
                   ))}

@@ -25,4 +25,10 @@ describe('photoDayRange', () => {
   it('takes the latest run on a tie', () => {
     expect(photoDayRange(['2026-11-30', '2026-11-01'])).toEqual({ from: '2026-11-30', to: '2026-11-30', inRange: 1 })
   })
+
+  it('keeps the later of two equal trips even when the final run is smaller', () => {
+    expect(photoDayRange(['2026-01-01', '2026-01-01', '2026-02-01', '2026-02-02', '2026-03-01'])).toEqual({
+      from: '2026-02-01', to: '2026-02-02', inRange: 2,
+    })
+  })
 })

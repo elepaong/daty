@@ -99,6 +99,45 @@ test("monthly albums cover their month without taking its days", async () => {
   assert.equal(dated.albumEndDate, "2027-02-14");
 });
 
+test("a trip keeps each photo stop's time and falls back to noon for a manually picked place", async () => {
+  const cafe = await a.ok("POST", "/places", { name: "Morning cafe", category: "CAFE", status: "WISH" });
+  const park = await a.ok("POST", "/places", { name: "Park", category: "TOUR" });
+  const hotel = await a.ok("POST", "/places", { name: "Hotel", category: "HOTEL" });
+  const album = await a.ok("POST", "/albums", {
+    title: "Two days",
+    albumDate: "2026-10-01",
+    albumEndDate: "2026-10-02",
+    placeIds: [hotel.id, park.id, cafe.id],
+    visitAt: "2026-10-01T12:00:00+09:00",
+    visitAtByPlace: {
+      [cafe.id]: "2026-10-01T00:05:00+09:00",
+      [park.id]: "2026-10-02T15:30:00+09:00",
+    },
+  });
+  const records = await prisma.dateRecord.findMany({ where: { albumId: album.id }, orderBy: { scheduledAt: "asc" } });
+  assert.deepEqual(records.map((r) => [r.placeId, r.scheduledAt.toISOString()]), [
+    [cafe.id, "2026-09-30T15:05:00.000Z"],
+    [hotel.id, "2026-10-01T03:00:00.000Z"],
+    [park.id, "2026-10-02T06:30:00.000Z"],
+  ]);
+  assert.equal((await a.ok("GET", `/places/${cafe.id}`)).status, "VISITED");
+});
+
+test("photo times must be valid and belong to the album and its selected places", async () => {
+  const cafe = await a.ok("POST", "/places", { name: "Quiet cafe", category: "CAFE" });
+  for (const visitAtByPlace of [
+    { [cafe.id]: "2026-11-01T00:05:00+09:00" },
+    { [cafe.id]: "not a date" },
+    { [cafe.id + 1]: "2026-10-01T15:30:00+09:00" },
+  ]) {
+    const res = await a.request("POST", "/albums", {
+      title: "October", albumMonth: "2026-10", placeIds: [cafe.id], visitAt: "2026-10-01T12:00:00+09:00", visitAtByPlace,
+    });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.code, "INVALID_REQUEST");
+  }
+});
+
 test("a monthly album holds the month's visits and new ones on a day of the month", async () => {
   const cafe = await a.ok("POST", "/places", { name: "Corner cafe", category: "CAFE" });
   const park = await a.ok("POST", "/places", { name: "River park", category: "TOUR" });

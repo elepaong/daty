@@ -27,7 +27,10 @@ export function ScreenHeader({ eyebrow, title, actions, children }: Props) {
         </div>
       </div>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="ui-title">{title}</h1>
+        {/* Size short headings like the year and month to the space left by the action buttons. */}
+        <h1 className="ui-title @container flex-1">
+          <span className="text-[clamp(16px,15cqi,1em)]">{title}</span>
+        </h1>
         {actions}
       </div>
       {children}

@@ -173,6 +173,7 @@ export interface CreateAlbumInput {
   recordIds?: number[]
   placeIds?: number[] // saved places visited that day; each becomes a visit record in the album
   visitAt?: string // when those visits happened, required with placeIds
+  visitAtByPlace?: Record<number, string> // overrides for places matched to photos, with local offsets
 }
 
 /** GET /api/places/:id */

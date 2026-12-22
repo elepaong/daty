@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { daysTogether, formatDuration, monthGrid, rangesOverlap } from './dates'
+import { daysTogether, formatDuration, monthGrid, rangesOverlap, toLocalIso } from './dates'
 
 describe('dates', () => {
+  it('keeps the local day and the exact instant for a photo just after midnight', () => {
+    const captured = new Date(2026, 11, 2, 0, 5, 14, 123)
+    expect(toLocalIso(captured)).toMatch(/^2026-12-02T00:05:14\.123[+-]\d{2}:\d{2}$/)
+    expect(Date.parse(toLocalIso(captured))).toBe(captured.getTime())
+  })
+
   it('counts the anniversary itself as day 1', () => {
     expect(daysTogether('2026-11-13', new Date(2026, 10, 13, 23))).toBe(1)
     expect(daysTogether('2026-01-01', new Date(2026, 3, 10))).toBe(100)

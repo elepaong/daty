@@ -25,7 +25,7 @@ export function photoDayRange(days: string[]): PhotoDayRange | null {
   let run: PhotoDayRange = { from: sorted[0]!, to: sorted[0]!, inRange: 0 }
   for (const day of sorted) {
     if (daysBetween(parseDateOnly(run.to), parseDateOnly(day)) > MAX_GAP_DAYS + 1) {
-      if (!best || run.inRange > best.inRange) best = run
+      if (!best || run.inRange >= best.inRange) best = run
       run = { from: day, to: day, inRange: 0 }
     }
     run.to = day
